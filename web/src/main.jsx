@@ -93,6 +93,9 @@ function App() {
   const [error, setError] = useState('')
   const [warningTool, setWarningTool] = useState(null)
   const [confirmationText, setConfirmationText] = useState('')
+  const [runMode, setRunMode] = useState('simulation')
+  const [confirmReal, setConfirmReal] = useState(false)
+  const [labAdminToken, setLabAdminToken] = useState('')
   const [stagedFiles, setStagedFiles] = useState([])
   const [addModal, setAddModal] = useState(null)
   const [adding, setAdding] = useState(false)
@@ -200,13 +203,13 @@ function App() {
     }
   }
 
-  async function runOffensiveTool(tool, phrase) {
+  async function runOffensiveTool(tool, phrase, mode = 'simulation', secondConfirm = false, token = '') {
     setRunning(true); setEvents([]); setResult(null); setError(''); setActiveStage('validation'); setPage('offensive')
     try {
       const res = await fetchWithTimeout(apiUrl('/api/offensive/stream'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
-        body: JSON.stringify({ tool_id: tool.id, confirm: true, confirmation_text: phrase }),
+        headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream', ...(token ? { 'X-Lab-Admin-Token': token } : {}) },
+        body: JSON.stringify({ tool_id: tool.id, mode, confirm: true, confirmation_text: phrase, confirm_real: secondConfirm, confirm_tool_id: secondConfirm ? tool.id : '' }),
       }, 15000)
       if (!res.ok) throw new Error(await res.text())
       setConnected(true)
@@ -227,15 +230,18 @@ function App() {
   function requestToolRun(tool) {
     setWarningTool(tool)
     setConfirmationText('')
+    setRunMode('simulation')
+    setConfirmReal(false)
     setError('')
   }
 
   function confirmToolRun() {
     if (!warningTool || warningTool.execution === 'unblock') return
     if (confirmationText.trim() !== CONFIRMATION_PHRASE) return
+    if (runMode === 'real' && !confirmReal) return
     const tool = warningTool
     setWarningTool(null)
-    runOffensiveTool(tool, confirmationText)
+    runOffensiveTool(tool, confirmationText, runMode, confirmReal, labAdminToken)
   }
 
   const runAll = () => startSimulation('all', false)
@@ -397,7 +403,7 @@ function App() {
       {page === 'reports' && <Reports result={result} incidents={incidents} downloadReport={downloadReport}/>} 
     </main>
 
-    {warningTool && <ToolWarningModal tool={warningTool} value={confirmationText} setValue={setConfirmationText} onClose={() => setWarningTool(null)} onConfirm={confirmToolRun}/>} 
+    {warningTool && <ToolWarningModal tool={warningTool} value={confirmationText} setValue={setConfirmationText} mode={runMode} setMode={setRunMode} confirmReal={confirmReal} setConfirmReal={setConfirmReal} token={labAdminToken} setToken={setLabAdminToken} onClose={() => setWarningTool(null)} onConfirm={confirmToolRun}/>} 
     {addModal && <LocalAddModal kind={addModal} onClose={() => !adding && setAddModal(null)} onAdd={addLocal} adding={adding}/>} 
   </div>
 }
@@ -470,11 +476,22 @@ function FeedbackPage({ onSubmit }) {
   </>
 }
 
-function ToolWarningModal({ tool, value, setValue, onClose, onConfirm }) {
+function ToolWarningModal({ tool, value, setValue, mode, setMode, confirmReal, setConfirmReal, token, setToken, onClose, onConfirm }) {
   const blocked = tool.execution === 'unblock'
-  return <div className="modalBackdrop"><div className="modal"><div className="heroKicker">PRE-EXECUTION CHECK</div><h2>{blocked ? 'Tool blocked' : `Run ${tool.name}?`}</h2><p className="warningText">{tool.warning}</p><div className="warningBox"><b>Source</b><code>{tool.source}</code><b>Capability</b><span>{tool.capability}</span><b>Risk</b><span className={`severity ${tool.risk}`}>{tool.risk}</span><b>Execution mode</b><span>{tool.execution}</span></div>{blocked ? <><p className="modalNote">{tool.blocked_reason}</p><button className="secondaryBtn fullBtn" onClick={onClose}>CLOSE</button></> : <><label className="confirmLabel">Type {CONFIRMATION_PHRASE} to confirm</label><input value={value} onChange={e => setValue(e.target.value)} placeholder={CONFIRMATION_PHRASE} autoFocus/><div className="modalActions"><button className="secondaryBtn" onClick={onClose}>CANCEL</button><button className="runBtn" disabled={value.trim() !== CONFIRMATION_PHRASE} onClick={onConfirm}>I UNDERSTAND — RUN</button></div></>}</div></div>
+  const realAvailable = Boolean(tool.real_adapter_available)
+  const canRun = value.trim() === CONFIRMATION_PHRASE && (mode !== 'real' || (confirmReal && realAvailable))
+  return <div className="modalBackdrop"><div className="modal"><div className="heroKicker">PRE-EXECUTION CHECK</div><h2>{blocked ? 'Tool blocked' : `Run ${tool.name}?`}</h2><p className="warningText">{tool.warning}</p><div className="warningBox"><b>Source</b><code>{tool.source}</code><b>Capability</b><span>{tool.capability}</span><b>Risk</b><span className={`severity ${tool.risk}`}>{tool.risk}</span><b>Execution</b><span>{tool.execution}</span></div>{blocked ? <><p className="modalNote">{tool.blocked_reason}</p><button className="secondaryBtn fullBtn" onClick={onClose}>CLOSE</button></> : <>
+    <label className="confirmLabel">Run mode</label>
+    <div className="modalActions">
+      {[['simulation', 'SIMULATION'], ['dry_run', 'DRY-RUN'], ['real', 'REAL RUN']].map(([id, label]) => <button key={id} className={mode === id ? 'runBtn' : 'secondaryBtn'} disabled={id === 'real' && !realAvailable} onClick={() => setMode(id)}>{label}</button>)}
+    </div>
+    <p className="modalNote">{mode === 'simulation' ? 'Synthetic report only. Original source is not imported or executed.' : mode === 'dry_run' ? 'Shows what would happen. Touches nothing.' : realAvailable ? 'REAL: runs the existing adapter code. Server must have ALLOW_REAL_TOOLS=1 and LAB_ADMIN_TOKEN set. Only use in a disposable VM.' : 'Real mode is not available for this tool (no reviewed real adapter).'}</p>
+    {mode === 'real' && <><div className="warningBox"><b>Before real execution</b><span>1. This can modify the host. 2. Use a disposable VM with a snapshot. 3. The run is audit-logged.</span></div>
+    <label className="confirmLabel">Lab admin token (X-Lab-Admin-Token)</label><input type="password" value={token} onChange={e => setToken(e.target.value)} placeholder="LAB_ADMIN_TOKEN" autoComplete="off"/>
+    <label className="confirmLabel"><input type="checkbox" checked={confirmReal} onChange={e => setConfirmReal(e.target.checked)}/> Second confirmation: I want the REAL tool to run ({tool.id})</label></>}
+    <label className="confirmLabel">Type {CONFIRMATION_PHRASE} to confirm</label><input value={value} onChange={e => setValue(e.target.value)} placeholder={CONFIRMATION_PHRASE} autoFocus/>
+    <div className="modalActions"><button className="secondaryBtn" onClick={onClose}>CANCEL</button><button className="runBtn" disabled={!canRun} onClick={onConfirm}>{mode === 'real' ? 'I UNDERSTAND — RUN REAL' : `RUN ${mode.replace('_', '-').toUpperCase()}`}</button></div></>}</div></div>
 }
-
 function Incidents({ incidents, logs }) { return <><section className="stats"><Stat label="INCIDENTS" value={incidents.length} sub="This session"/><Stat label="CONTAINED" value={incidents.filter(i => i.contained).length} sub="Successful responses" tone="good"/><Stat label="CRITICAL" value={incidents.filter(i => i.severity === 'critical').length} sub="Requires attention" tone={incidents.some(i => i.severity === 'critical') ? 'bad' : ''}/><Stat label="HIGH" value={incidents.filter(i => i.severity === 'high').length} sub="Elevated severity"/></section><section className="panel incidents"><PanelHead title="Incident center" sub="Detection, ownership and containment" tag="AUDIT"/><Feed incidents={incidents} empty="No incidents recorded in this session."/></section><section className="panel"><PanelHead title="System audit trail" sub="Controller stage messages"/>{logs.length ? logs.map((e, i) => <div className="log" key={i}><span>{e.type.toUpperCase()}</span><p>{e.data?.message || JSON.stringify(e.data)}</p></div>) : <div className="empty">No audit events yet.</div>}</section></> }
 function Recovery({ result, running }) { const status = running ? 'Monitoring' : result ? (result.recovery_required ? 'Recovery executed' : 'Baseline intact') : 'Standby'; return <section className="recoveryWrap"><div className="recoveryCard"><div className="bigRing">{running ? '…' : result?.recovery_required ? '↺' : '✓'}</div><div><div className="heroKicker">RECOVERY CONTROLLER</div><h2>{status}</h2><p>{result ? `Snapshot created: ${result.snapshot_created ? 'yes' : 'no'}. Baseline intact: ${result.baseline_intact ? 'yes' : 'no'}.` : 'The controller prepares a disposable recovery point and verifies the lab baseline after simulation runs.'}</p></div></div><div className="recoverySteps"><Step n="01" title="Snapshot" text="Prepare a disposable recovery point before testing." done={!!result}/><Step n="02" title="Integrity check" text="Compare the lab against the captured baseline." done={!!result?.baseline_intact}/><Step n="03" title="Restore" text="Recover only when the controller detects a baseline change." done={!!result && !result.recovery_required}/></div></section> }
 function Reports({ result, incidents, downloadReport }) { return <><section className="hero reportHero"><div><div className="heroKicker">EVIDENCE & REPORTING</div><h2>{result ? 'Latest run report' : 'No report generated yet'}</h2><p>Export the machine-readable result produced by the backend controller. Nothing is inferred from button clicks.</p></div><button className="runBtn" disabled={!result} onClick={downloadReport}>↓ EXPORT JSON</button></section>{result ? <div className="reportGrid"><ReportMetric title="Scenario / Tool" value={result.scenario || result.tool_id || '—'}/><ReportMetric title="Execution" value={result.execution || '—'}/><ReportMetric title="Baseline / Success" value={result.baseline_intact != null ? (result.baseline_intact ? 'INTACT' : 'CHANGED') : (result.success ? 'SUCCESS' : 'BLOCKED')}/><ReportMetric title="Recovery" value={result.recovery_required ? 'USED' : result.recovery_required === false ? 'NOT NEEDED' : 'N/A'}/><section className="panel raw"><PanelHead title="Raw controller result" sub={`${incidents.length} incidents in the current session`}/><pre>{JSON.stringify(result, null, 2)}</pre></section></div> : <div className="panel empty large">Run a backend test or confirmed lab tool first.</div>}</> }
