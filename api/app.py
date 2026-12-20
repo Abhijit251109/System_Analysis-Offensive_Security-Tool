@@ -5,9 +5,9 @@ import json
 import os
 import uuid
 from pathlib import Path
-from typing import AsyncIterator
+from typing import AsyncIterator, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from controller.baseline import LabBaseline
 from controller.health_monitor import HealthMonitor
-from controller.offensive_executor import ADAPTERS, audit_log, run_in_disposable_workspace
+from controller.offensive_executor import ADAPTERS, MODES, REAL_ADAPTERS, audit_log, real_tools_enabled, run_in_disposable_workspace, validate_real_request
 from controller.managed_registry import list_managed_files
 from controller.offensive_registry import get_tool, list_tools
 from controller.recovery import RecoveryController
@@ -61,8 +61,12 @@ class TestRequest(BaseModel):
 
 class OffensiveRunRequest(BaseModel):
     tool_id: str = Field(min_length=1, max_length=80)
+    mode: Literal["simulation", "dry_run", "real"] = "simulation"
     confirm: bool = False
     confirmation_text: str = Field(default="", max_length=100)
+    # Second confirmation, required only for mode="real".
+    confirm_real: bool = False
+    confirm_tool_id: str = Field(default="", max_length=80)
 
 
 
@@ -105,7 +109,9 @@ def status():
         "executable_offensive_tools": len(runnable_tools),
         "unblocked_offensive_tools": len(runnable_tools),
         "blocked_offensive_tools": len(tools) - len(runnable_tools),
-        "execution_note": "Only read-only probes and bounded lab adapters can run; original source modules are never executed.",
+        "execution_note": "Modes: simulation and dry_run never import or execute original source. Real mode runs the existing adapter only inside a disposable hardened Docker container (no network/host mounts, tmpfs workspace, resource caps; refuses if Docker is unavailable) and requires ALLOW_REAL_TOOLS=1, LAB_ADMIN_TOKEN auth, and double confirmation.",
+        "modes": list(MODES),
+        "real_tools_enabled": real_tools_enabled(),
         "managed_files": len(list_managed_files()),
     }
 
@@ -116,7 +122,11 @@ def project_extensions():
 
 @app.get("/api/offensive/tools")
 def offensive_tools():
-    return {"tools": list_tools()}
+    tools = list_tools()
+    for tool in tools:
+        tool["modes"] = list(MODES)
+        tool["real_adapter_available"] = tool.get("adapter") in REAL_ADAPTERS
+    return {"tools": tools, "modes": list(MODES), "real_tools_enabled": real_tools_enabled()}
 
 
 @app.get("/api/project/extensions")
@@ -226,33 +236,46 @@ async def test_stream(request: TestRequest | None = None, scenario: str | None =
 async def offensive_event_stream(request: OffensiveRunRequest) -> AsyncIterator[str]:
     run_id = str(uuid.uuid4())
     tool = get_tool(request.tool_id)
-    yield _sse("run_started", {"run_id": run_id, "mode": "offensive_tool", "tool_id": tool.id, "source": tool.source})
+    yield _sse("run_started", {"run_id": run_id, "mode": request.mode, "tool_id": tool.id, "source": tool.source})
     yield _sse("warning", {"message": tool.warning, "risk": tool.risk, "execution": tool.execution})
     await asyncio.sleep(0.05)
     
     yield _sse("stage", {"stage": "validation", "message": "Confirmation accepted; preparing disposable workspace"})
-    yield _sse("stage", {"stage": "offensive_tool", "message": f"Running bounded adapter for {tool.name}", "source": tool.source})
+    yield _sse("stage", {"stage": "offensive_tool", "message": f"Mode={request.mode}: " + ("running existing real adapter" if request.mode == "real" else "no original source will be imported or executed") + f" for {tool.name}", "source": tool.source})
     await asyncio.sleep(0.05)
     try:
-        result = await asyncio.to_thread(run_in_disposable_workspace, tool.id, run_id, RUNTIME_ROOT)
+        result = await asyncio.to_thread(run_in_disposable_workspace, tool.id, run_id, RUNTIME_ROOT, request.mode)
     except Exception as exc:
-        audit_log(RUNTIME_ROOT / "logs" / "offensive-tools.jsonl", {"run_id": run_id, "tool_id": tool.id, "source": tool.source, "execution": tool.execution, "error": f"{exc.__class__.__name__}: {exc}"})
+        audit_log(RUNTIME_ROOT / "logs" / "offensive-tools.jsonl", {"run_id": run_id, "tool_id": tool.id, "source": tool.source, "execution": tool.execution, "mode": request.mode, "error": f"{exc.__class__.__name__}: {exc}"})
         yield _sse("error", {"stage": "offensive_tool", "message": f"Tool execution failed: {exc.__class__.__name__}: {exc}"})
         yield _sse("complete", {"run_id": run_id, "tool_id": tool.id, "execution": tool.execution, "success": False})
         return
 
-    yield _sse("stage", {"stage": "defense", "message": "Lab adapter completed; no host-level changes were permitted."})
+    yield _sse("stage", {"stage": "defense", "message": "Run completed in mode=" + request.mode + ("." if request.mode == "real" else "; no original source was executed.")})
     yield _sse("result", result)
     yield _sse("complete", {"run_id": run_id, "tool_id": tool.id, "execution": tool.execution, "success": True, "result": result})
 
 
 @app.post("/api/offensive/stream")
-async def offensive_stream(request: OffensiveRunRequest):
+async def offensive_stream(request: OffensiveRunRequest, x_lab_admin_token: str | None = Header(default=None)):
     try:
         tool = get_tool(request.tool_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
-    if not request.confirm or request.confirmation_text.strip() != "I UNDERSTAND":
+    configured_token = os.getenv("LAB_ADMIN_TOKEN")
+    if configured_token and x_lab_admin_token != configured_token:
+        raise HTTPException(status_code=401, detail="Valid X-Lab-Admin-Token header is required.")
+    if request.mode == "real":
+        if configured_token and x_lab_admin_token != configured_token:
+            raise HTTPException(status_code=401, detail="Valid X-Lab-Admin-Token header is required for real mode.")
+        error = validate_real_request(
+            request.tool_id, confirm=request.confirm,
+            confirmation_text=request.confirmation_text,
+            confirm_real=request.confirm_real, confirm_tool_id=request.confirm_tool_id)
+        if error:
+            status = 403 if ("disabled" in error or "LAB_ADMIN_TOKEN" in error or "refused" in error) else 428
+            raise HTTPException(status_code=status, detail=error)
+    elif not request.confirm or request.confirmation_text.strip() != "I UNDERSTAND":
         raise HTTPException(status_code=428, detail="Explicit confirmation is required. Type I UNDERSTAND.")
     return StreamingResponse(offensive_event_stream(request), media_type="text/event-stream")
 

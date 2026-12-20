@@ -1,0 +1,29 @@
+# Sandbox image for real-mode offensive-tool adapters.
+# Build: docker build -f Dockerfile.sandbox -t m1-offensive-sandbox:latest .
+#
+# Contains ONLY the controller + offensive code needed by the adapters.
+# No credentials, no .env, no web/api code, no host data. The container is
+# run hardened by controller/sandbox.py: --network none, --read-only,
+# tmpfs-only writable space, resource caps, cap-drop ALL,
+# no-new-privileges, non-root user, --rm.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HOME=/tmp
+
+WORKDIR /app
+
+# Only dependency some adapters import; everything else is stdlib.
+RUN python -m pip install --no-cache-dir "cryptography>=42"
+
+COPY controller/ ./controller/
+COPY offensive/ ./offensive/
+
+# Non-root; sandbox.py also passes --user 65534:65534 explicitly.
+USER 65534:65534
+
+# Overridden by sandbox.py with the tool id; default does nothing harmful.
+ENTRYPOINT ["python", "-m", "controller.sandbox_worker"]
+CMD ["--help"]
