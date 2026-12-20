@@ -1,6 +1,6 @@
 # M-1 — System Security Analysis Lab
 
-M-1 is a controlled cybersecurity learning lab for observing bounded security scenarios, detecting them, containing them, and verifying that the lab baseline remains intact. The original offensive-looking source tree remains available for audit, while the dashboard only exposes finite, disposable lab adapters.
+M-1 is a controlled cybersecurity learning lab for observing bounded security scenarios, detecting them, containing them, and verifying that the lab baseline remains intact. The original offensive-looking source tree remains available for audit, while the dashboard exposes each tool in three modes: simulation, dry-run, and (only when explicitly enabled) real.
 
 ## Current dashboard
 
@@ -11,11 +11,17 @@ The React dashboard includes:
 - **Contribute** workflow: stage files locally, generate a `.m1request`, and let the repository author review and explicitly approve the GitHub commit.
 - **Feedback** workflow: export feedback as a local `.txt` file or open the GitHub Issues page.
 - Local-only browser staging. Selected files are not uploaded to the M-1 backend merely by being added.
-- Explicit `I UNDERSTAND` confirmation for executable lab adapters.
+- Per-tool mode picker: **Simulation** / **Dry-run** / **Real run**, with `I UNDERSTAND` confirmation; real mode needs a second confirmation.
 
 ## Safety boundary
 
-The dashboard does not directly execute the destructive or privileged source modules in `offensive/`. Host-level keyboard capture, arbitrary shell execution, protected-path modification, persistence registration, and privilege escalation are blocked. Finite adapters run only in a disposable workspace.
+Each offensive tool can run in three modes:
+
+- **Simulation** (default): synthetic report only. Original source is not imported or executed.
+- **Dry-run**: reports what would happen and touches nothing.
+- **Real run**: invokes the existing adapter code, which can modify the host. Real mode is refused unless the server has `ALLOW_REAL_TOOLS=1` **and** `LAB_ADMIN_TOKEN` set, the request carries a matching `X-Lab-Admin-Token` header, and the user confirms twice (type `I UNDERSTAND` plus a second explicit real-run confirmation echoing the tool id). Tools without a reviewed real adapter refuse real mode entirely.
+
+Never enable real mode on a public deployment. Use a disposable VM with an external snapshot. See `.env.example`.
 
 ## Run locally
 
