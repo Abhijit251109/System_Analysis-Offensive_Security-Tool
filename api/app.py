@@ -109,11 +109,7 @@ def status():
         "executable_offensive_tools": len(runnable_tools),
         "unblocked_offensive_tools": len(runnable_tools),
         "blocked_offensive_tools": len(tools) - len(runnable_tools),
-<<<<<<< HEAD
         "execution_note": "Modes: simulation and dry_run never import or execute original source. Real mode runs the existing adapter only inside a disposable hardened Docker container (no network/host mounts, tmpfs workspace, resource caps; refuses if Docker is unavailable) and requires ALLOW_REAL_TOOLS=1, LAB_ADMIN_TOKEN auth, and double confirmation.",
-=======
-        "execution_note": "Modes: simulation and dry_run never import or execute original source. Real mode runs the existing adapter and requires ALLOW_REAL_TOOLS=1, LAB_ADMIN_TOKEN auth, and double confirmation.",
->>>>>>> 371751c3b15d0997d21ac3d169f87d38315604ee
         "modes": list(MODES),
         "real_tools_enabled": real_tools_enabled(),
         "managed_files": len(list_managed_files()),
