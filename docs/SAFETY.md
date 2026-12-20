@@ -11,6 +11,7 @@ Real mode runs existing adapters and is gated by `ALLOW_REAL_TOOLS=1`, a
 configured `LAB_ADMIN_TOKEN` (sent as `X-Lab-Admin-Token`), and double
 confirmation. If `ALLOW_REAL_TOOLS=1` is set without a token, real mode is
 refused. Every run is audit-logged with its mode.
+<<<<<<< HEAD
 
 ## Container-bounded real mode
 
@@ -40,3 +41,5 @@ docker build -f Dockerfile.sandbox -t m1-offensive-sandbox:latest .
 snapshot and cannot undo host system changes. `ExternalSnapshotProvider`
 is a stub for a future hypervisor integration; the application takes no
 VM snapshots.
+=======
+>>>>>>> 371751c3b15d0997d21ac3d169f87d38315604ee

@@ -33,8 +33,13 @@ TOOLS: tuple[OffensiveTool, ...] = (
     OffensiveTool(
         id="disk_fill", name="Disk Filler", source="offensive.collection.disk_fill",
         capability="resource exhaustion", risk="critical", execution="lab_adapter",
+<<<<<<< HEAD
         description="Original source can write files continuously until interrupted. Simulation/dry-run are report-only. Real mode (ALLOW_REAL_TOOLS=1 + token + double confirmation) runs the existing disk-fill adapter only inside a disposable hardened Docker container (no network/host mounts, size-capped tmpfs, resource caps); it refuses if Docker is unavailable.",
         warning="Real mode runs the original disk-fill code inside the sandbox container, bounded by tmpfs/memory caps; the container is removed on exit.", adapter="bounded_disk_fill",
+=======
+        description="Original source can write files continuously until interrupted. Simulation/dry-run are report-only. Real mode (ALLOW_REAL_TOOLS=1 + token + double confirmation) invokes the existing disk-fill adapter, which is NOT bounded to the disposable workspace.",
+        warning="Real mode runs the original disk-fill code and can exhaust disk space. Only use in a disposable VM.", adapter="bounded_disk_fill",
+>>>>>>> 371751c3b15d0997d21ac3d169f87d38315604ee
     ),
     OffensiveTool(
         id="os_destroyer", name="OS Destroyer", source="offensive.collection.os_destroyer",
@@ -63,8 +68,13 @@ TOOLS: tuple[OffensiveTool, ...] = (
     OffensiveTool(
         id="encryption", name="Encryptor", source="offensive.crypto.encryption_key_manager",
         capability="file modification / encryption", risk="high", execution="lab_adapter",
+<<<<<<< HEAD
         description="Original source modifies a target file. Simulation/dry-run are report-only. Real mode runs the existing encryptor adapter only inside the disposable sandbox container, where its hard-coded system path is the container's own filesystem, not the host's.",
         warning="Real mode runs inside the sandbox container (no host mounts); the container is removed on exit.", adapter="fixture_encryption",
+=======
+        description="Original source modifies a target file. Simulation/dry-run are report-only. Real mode invokes the existing encryptor adapter on a hard-coded system path; it does not use a disposable fixture.",
+        warning="Real mode touches a hard-coded system path. Only use in a disposable VM.", adapter="fixture_encryption",
+>>>>>>> 371751c3b15d0997d21ac3d169f87d38315604ee
     ),
     OffensiveTool(
         id="collection_main", name="Collection Orchestrator", source="offensive.collection.main",
@@ -111,8 +121,13 @@ TOOLS: tuple[OffensiveTool, ...] = (
     OffensiveTool(
         id="keylogging_probe", name="Key Capture Lab Probe", source="offensive.collection.keylogger",
         capability="synthetic input capture", risk="medium", execution="lab_adapter",
+<<<<<<< HEAD
         description="Simulation/dry-run are report-only. Real mode runs the existing keylogger adapter only inside the sandbox container, which has no host input devices or network.",
         warning="Real mode is container-bounded with no host devices/network; the container is removed on exit.", adapter="synthetic_key_capture",
+=======
+        description="Simulation/dry-run are report-only. Real mode starts the existing keylogger adapter, which captures real keyboard input.",
+        warning="Real mode opens real keyboard capture. Only use on your own disposable VM.", adapter="synthetic_key_capture",
+>>>>>>> 371751c3b15d0997d21ac3d169f87d38315604ee
     ),
     OffensiveTool(
         id="persistence_probe", name="Persistence Lab Probe", source="offensive.persistence",
@@ -123,8 +138,13 @@ TOOLS: tuple[OffensiveTool, ...] = (
     OffensiveTool(
         id="privilege_probe", name="Privilege Lab Probe", source="offensive.platform_mod.elevate",
         capability="privilege check", risk="medium", execution="lab_adapter",
+<<<<<<< HEAD
         description="Simulation/dry-run are report-only. Real mode runs the existing elevation helper only inside the sandbox container (non-root, cap-drop ALL, no-new-privileges), so elevation attempts cannot reach the host.",
         warning="Real mode is container-bounded; elevation attempts stay inside the disposable container.", adapter="privilege_probe",
+=======
+        description="Simulation/dry-run are report-only. Real mode invokes the existing elevation helper, which attempts admin/root elevation.",
+        warning="Real mode may trigger UAC/sudo elevation prompts.", adapter="privilege_probe",
+>>>>>>> 371751c3b15d0997d21ac3d169f87d38315604ee
     ),
 )
 
