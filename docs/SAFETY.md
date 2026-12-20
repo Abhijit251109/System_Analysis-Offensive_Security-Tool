@@ -11,3 +11,32 @@ Real mode runs existing adapters and is gated by `ALLOW_REAL_TOOLS=1`, a
 configured `LAB_ADMIN_TOKEN` (sent as `X-Lab-Admin-Token`), and double
 confirmation. If `ALLOW_REAL_TOOLS=1` is set without a token, real mode is
 refused. Every run is audit-logged with its mode.
+
+## Container-bounded real mode
+
+Real adapters never run on the host. They run inside a disposable,
+hardened Docker container (`controller/sandbox.py`):
+
+- `--network none`, `--read-only` root filesystem, no host bind mounts
+- writable space is size-capped tmpfs only (`/tmp`, `/workspace`)
+- `--memory`/`--cpus`/`--pids-limit` caps, `--cap-drop ALL`,
+  `--security-opt no-new-privileges`, non-root user, hard timeout
+- `--rm`: the container and its tmpfs are deleted on exit. That disposal
+  is the recovery mechanism for real runs.
+
+Fail closed: if the docker binary, daemon, or sandbox image is
+unavailable, real mode is refused. There is no host-execution fallback.
+
+Build the sandbox image (contains only `controller/` + `offensive/`,
+no credentials):
+
+```bash
+docker build -f Dockerfile.sandbox -t m1-offensive-sandbox:latest .
+```
+
+## Snapshot honesty
+
+`LabSnapshot` copies the lab project folder only. It is not an OS or VM
+snapshot and cannot undo host system changes. `ExternalSnapshotProvider`
+is a stub for a future hypervisor integration; the application takes no
+VM snapshots.

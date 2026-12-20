@@ -152,6 +152,7 @@ def _dry_run_result(tool: OffensiveTool) -> dict:
             f"Capability: {tool.capability}; risk: {tool.risk}.",
             "Dry-run touches nothing: no adapter is called and no original source is imported.",
             "Real mode would additionally require ALLOW_REAL_TOOLS=1, a LAB_ADMIN_TOKEN, and double confirmation.",
+            "Real mode runs the adapter only inside a disposable hardened Docker container (no network, no host mounts, tmpfs workspace, resource caps); if Docker is unavailable it refuses rather than running on the host.",
         ],
     }
 
@@ -169,7 +170,14 @@ def run_tool(tool_id: str, workspace: Path, mode: str = "simulation") -> dict:
         if not tool.adapter or tool.adapter not in REAL_ADAPTERS:
             raise OffensiveToolBlocked(
                 f"No reviewed real adapter is configured for {tool_id}; real mode is refused. Use simulation or dry_run.")
-        result = ADAPTERS[tool.adapter](workspace) or {}
+        # Real adapters NEVER run on the host. They run inside a disposable
+        # hardened container (controller.sandbox); if Docker/the sandbox
+        # image is unavailable, real mode fails closed.
+        from controller.sandbox import SandboxUnavailable, run_real_in_sandbox
+        try:
+            result = run_real_in_sandbox(tool_id)
+        except SandboxUnavailable as exc:
+            raise OffensiveToolBlocked(str(exc)) from exc
         result.setdefault("real_code_executed", True)
         result["mode"] = "real"
     result["duration_ms"] = round((time.monotonic() - started) * 1000, 2)

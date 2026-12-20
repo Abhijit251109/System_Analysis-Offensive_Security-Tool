@@ -19,9 +19,9 @@ Each offensive tool can run in three modes:
 
 - **Simulation** (default): synthetic report only. Original source is not imported or executed.
 - **Dry-run**: reports what would happen and touches nothing.
-- **Real run**: invokes the existing adapter code, which can modify the host. Real mode is refused unless the server has `ALLOW_REAL_TOOLS=1` **and** `LAB_ADMIN_TOKEN` set, the request carries a matching `X-Lab-Admin-Token` header, and the user confirms twice (type `I UNDERSTAND` plus a second explicit real-run confirmation echoing the tool id). Tools without a reviewed real adapter refuse real mode entirely.
+- **Real run**: runs the existing adapter only inside a disposable hardened Docker container (no network, no host mounts, read-only rootfs, size-capped tmpfs workspace, memory/CPU/PID caps, cap-drop ALL, no-new-privileges, non-root, timeout, `--rm`). It never runs on the host, and refuses (fail closed) if Docker or the sandbox image is unavailable. Real mode is also refused unless the server has `ALLOW_REAL_TOOLS=1` **and** `LAB_ADMIN_TOKEN` set, the request carries a matching `X-Lab-Admin-Token` header, and the user confirms twice (type `I UNDERSTAND` plus a second explicit real-run confirmation echoing the tool id). Tools without a reviewed real adapter refuse real mode entirely.
 
-Never enable real mode on a public deployment. Use a disposable VM with an external snapshot. See `.env.example`.
+Build the sandbox image first: `docker build -f Dockerfile.sandbox -t m1-offensive-sandbox:latest .` (contains only `controller/` + `offensive/`, no credentials). Never enable real mode on a public deployment. See `.env.example` and `docs/SAFETY.md`.
 
 ## Run locally
 
@@ -74,4 +74,4 @@ Accepted files are written under `offensive/extensions/...` or `defensive/extens
 
 ## Recovery boundary
 
-The project can create and verify a disposable lab snapshot. Whole-system rollback should remain the responsibility of an external VM/hypervisor snapshot system; the application does not attempt to modify host or hypervisor state.
+`LabSnapshot` copies the lab project folder only — it is not an OS/VM snapshot and cannot undo host system changes. Recovery for real-mode runs is disposal of the sandbox container (`--rm` + tmpfs). Whole-system rollback remains the responsibility of an external VM/hypervisor snapshot system (`ExternalSnapshotProvider` is a stub); the application does not modify host or hypervisor state.

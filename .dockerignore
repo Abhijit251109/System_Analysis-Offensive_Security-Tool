@@ -12,3 +12,9 @@ web/dist
 android/.gradle
 android/build
 android/app/build
+.env
+.env.*
+!.env.example
+runtime/
+node_modules/
+.idea/

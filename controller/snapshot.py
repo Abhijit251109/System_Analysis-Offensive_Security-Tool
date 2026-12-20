@@ -7,6 +7,16 @@ from pathlib import Path
 
 @dataclass
 class LabSnapshot:
+    """A copy of the lab project folder only — NOT an OS/VM snapshot.
+
+    It can restore lab files, but it cannot undo changes to the host OS,
+    registry, startup entries, or system files. Recovery for real-mode
+    offensive-tool runs is the disposable sandbox container itself
+    (controller.sandbox): --rm plus tmpfs-only writable space means the
+    container and everything it wrote vanish on exit. Whole-OS rollback
+    remains the job of an external VM/hypervisor snapshot
+    (ExternalSnapshotProvider below, still a stub).
+    """
     source: Path
     destination: Path
 
@@ -46,6 +56,7 @@ class ExternalSnapshotProvider:
 
     M-1 deliberately does not manipulate host disks or hypervisor state itself.
     An integration can implement this interface outside the guest VM.
+    This is a stub: no VM snapshot is taken or restored by the application.
     """
 
     def create(self, label: str) -> str:
