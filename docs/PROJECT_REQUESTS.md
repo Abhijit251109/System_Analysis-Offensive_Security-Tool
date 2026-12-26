@@ -26,3 +26,8 @@ Approved files are restricted to:
 - `defensive/extensions/...`
 
 New offensive Python files are inventoried but remain blocked from direct dashboard execution until a reviewed bounded adapter exists.
+
+## Related docs
+
+- [SAFETY.md](SAFETY.md) — why new offensive files stay blocked from execution
+- [../SECURITY.md](../SECURITY.md) — reporting an approval-workflow bypass

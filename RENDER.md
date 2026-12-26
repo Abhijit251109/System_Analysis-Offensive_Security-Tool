@@ -49,3 +49,15 @@ Because staging is browser-local, clearing site data or switching browser/device
 ## GitHub token recommendation
 
 Use a GitHub fine-grained token restricted to the target repository with **Contents: read/write**. Do not paste a classic token with broad access when a repository-scoped fine-grained token is sufficient.
+
+> [!CAUTION]
+> **Never enable real mode on Render.** Render has no Docker-in-Docker for
+> the sandbox, so real mode fails closed there by design; leave
+> `ALLOW_REAL_TOOLS=0` and do not configure `LAB_ADMIN_TOKEN` on the
+> hosted service. See [docs/SAFETY.md](docs/SAFETY.md).
+
+## Related docs
+
+- [DEPLOYMENT.md](DEPLOYMENT.md) — overall deployment options
+- [docs/PROJECT_REQUESTS.md](docs/PROJECT_REQUESTS.md) — contribution workflow
+- [SECURITY.md](SECURITY.md) — reporting a vulnerability

@@ -30,3 +30,8 @@ For a separately hosted API, copy `.env.example` to `.env` and set `VITE_API_BAS
 ### GitHub Pages setting
 
 In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. The workflow in `.github/workflows/static.yml` then builds and deploys the dashboard on pushes to `main` or `master`, or from the Actions tab manually.
+
+## Related docs
+
+- [../README.md](../README.md) — project overview and run modes
+- [../docs/SAFETY.md](../docs/SAFETY.md) — safety boundary

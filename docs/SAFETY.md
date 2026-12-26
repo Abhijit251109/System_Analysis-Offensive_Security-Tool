@@ -6,6 +6,17 @@ New M-1 scenarios emit synthetic events only. Any future integration with a real
 
 ## Run modes
 
+| Mode | Executes original source? | Where | Gates |
+|---|---|---|---|
+| Simulation (default) | No — synthetic report only | Backend simulation layer | None |
+| Dry-run | No — report of what would happen | Backend simulation layer | None |
+| Real run | Reviewed adapter only | Disposable hardened Docker container, never the host | `ALLOW_REAL_TOOLS=1` + `LAB_ADMIN_TOKEN` + `X-Lab-Admin-Token` header + typed `I UNDERSTAND` + second confirmation echoing the tool id |
+
+Tools without a reviewed real adapter refuse real mode entirely and remain
+simulation/dry-run only. On hosted deployments without Docker-in-Docker
+(for example Render), real mode fails closed even if the environment
+variables are set.
+
 Simulation and dry-run never import or execute the original offensive source.
 Real mode runs existing adapters and is gated by `ALLOW_REAL_TOOLS=1`, a
 configured `LAB_ADMIN_TOKEN` (sent as `X-Lab-Admin-Token`), and double
@@ -40,3 +51,9 @@ docker build -f Dockerfile.sandbox -t m1-offensive-sandbox:latest .
 snapshot and cannot undo host system changes. `ExternalSnapshotProvider`
 is a stub for a future hypervisor integration; the application takes no
 VM snapshots.
+
+## Related docs
+
+- [../SECURITY.md](../SECURITY.md) — reporting a boundary break privately
+- [../README.md](../README.md) — run modes at a glance
+- [PROJECT_REQUESTS.md](PROJECT_REQUESTS.md) — contribution approval workflow

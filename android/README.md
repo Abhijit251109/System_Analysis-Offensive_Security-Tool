@@ -20,3 +20,8 @@ Release AAB signing should be configured with your own Android keystore before p
 ## Android behavior
 
 The Android build is offline-first and uses synthetic, bounded events. It does not implement real keylogging, persistence, privilege escalation, ransomware, disk filling, or other destructive host behavior. Desktop Linux/Windows/macOS functionality remains in the parent project and is unchanged.
+
+## Related docs
+
+- [../ANDROID.md](../ANDROID.md) — PWA install and Android behaviour
+- [../docs/SAFETY.md](../docs/SAFETY.md) — safety boundary

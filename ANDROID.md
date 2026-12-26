@@ -18,3 +18,8 @@ For local development, `npm run dev -- --host 0.0.0.0` exposes the Vite server t
 
 ## Optional APK
 The current Android delivery is a PWA rather than a native APK. This avoids shipping a Python runtime and native OS-level security components inside the phone app. The same web build can later be wrapped with Capacitor/Android Studio if a signed APK/AAB is required.
+
+## Related docs
+
+- [android/README.md](android/README.md) — native wrapper build
+- [docs/SAFETY.md](docs/SAFETY.md) — safety boundary (Android uses the safe simulator)
