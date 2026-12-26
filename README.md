@@ -16,6 +16,7 @@ lab baseline is still intact — without putting your real machine at risk.
 [![Backend](https://img.shields.io/badge/backend-FastAPI-009688)](#-tech-stack)
 [![Android](https://img.shields.io/badge/Android-PWA%20%2B%20native%20wrapper-3ddc84)](ANDROID.md)
 [![CodeQL](https://img.shields.io/badge/CodeQL-enabled-blue)](.github/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 [Run locally](#-run-locally) · [Run modes](#-run-modes) · [Safety](docs/SAFETY.md) · [Deployment](DEPLOYMENT.md) · [Security policy](SECURITY.md)
 
@@ -167,6 +168,10 @@ modify host or hypervisor state.
 - [DEPLOYMENT.md](DEPLOYMENT.md) · [RENDER.md](RENDER.md) — production deployment
 - [docs/PROJECT_REQUESTS.md](docs/PROJECT_REQUESTS.md) — contribution / `.m1request` workflow
 - [ANDROID.md](ANDROID.md) · [web/README.md](web/README.md) — Android and frontend notes
+
+## 📄 License
+
+Released under the [MIT License](LICENSE) — © 2026 Abhijit Singh. Use it, learn from it, build on it; just keep the copyright notice. No warranty, and only ever test on systems you own or are authorised to test.
 
 ---
 
